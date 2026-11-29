@@ -77,9 +77,18 @@ def install() -> bool:
         return True
 
     def package_name(client):
-        root_package = client.__class__.__module__.split(".", 1)[0]
+        # Prefer an actual type check: subclasses and wrapped Kirugram clients
+        # may live in an application's own module rather than kirugram.*.
+        client_type = getattr(kirugram, "Client", None)
+        if client_type is not None and isinstance(client, client_type):
+            return "pyrogram"
+
+        # Keep support for compatible Client subclasses whose import path still
+        # identifies them as Kirugram clients.
+        root_package = getattr(client.__class__, "__module__", "").split(".", 1)[0]
         if root_package == "kirugram":
             return "pyrogram"
+
         return current(client)
 
     package_name._kirugram_compat = True
