@@ -19,6 +19,8 @@ _MODULES = (
     "errors",
     "handlers",
     "raw",
+    "raw.core",
+    "raw.core.primitives",
     "raw.base",
     "raw.functions",
     "raw.functions.auth",
@@ -30,6 +32,8 @@ _MODULES = (
     "raw.types",
     "raw.types.messages",
     "session",
+    "session.auth",
+    "session.session",
 )
 
 
