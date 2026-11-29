@@ -66,9 +66,7 @@ def install() -> bool:
             sys.modules[alias] = module
 
     try:
-        bridged_client_module = importlib.import_module(
-            "pytgcalls.mtproto.bridged_client"
-        )
+        bridged_client_module = importlib.import_module("pytgcalls.mtproto.bridged_client")
     except ImportError:
         return False
 
