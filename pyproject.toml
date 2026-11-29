@@ -5,7 +5,7 @@ requires = ["hatchling>=1.26.3"]
 build-backend = "hatchling.build"
 
 [project]
-name = "Kirugram"
+name = "kirugram"
 dynamic = ["version"]
 description = "Elegant, modern and asynchronous Telegram MTProto API framework in Python for users and bots"
 readme = "README.md"
@@ -88,8 +88,8 @@ qrcode = [
 #  install kurigram[dev]` stops being a thing anyone can type by accident.
 #
 # Their floors are deliberately above the oldest version that runs. A linter or a
-#  documentation theme resolved a year back gives a different verdict and a different site
-#  from the one CI gives, which is worse than a version conflict.
+# documentation theme resolved a year back gives a different verdict and a different site
+# from the one CI gives, which is worse than a version conflict.
 [dependency-groups]
 # `dev` is the aggregate one `uv sync` installs by default. It lists groups, never packages,
 #  so every package below sits in a group that says what it is for and a leaner install can
@@ -271,7 +271,8 @@ invalid-assignment = "ignore"
 unresolved-attribute = "ignore"
 
 # A file already clean of a rule ignored above enforces it, so a fix that only a type
-#  checker sees keeps a gate: `test_peers.py` fails here if `get_raw_peer_id` stops accepting `None`.
+#  checker sees keeps a gate: `test_peers.py` fails here if `get_raw_peer_id` stops accepting
+#  `None`.
 [[tool.ty.overrides]]
 include = ["tests/unit/utils/test_peers.py"]
 
