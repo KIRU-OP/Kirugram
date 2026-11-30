@@ -79,25 +79,17 @@ def install() -> bool:
     try:
         # Import the actual bridge module now, not only BridgedClient. This
         # verifies every Pyrogram symbol PyTgCalls needs while aliases are live.
-        bridged_client_module = importlib.import_module(
-            "pytgcalls.mtproto.bridged_client"
-        )
-        pyrogram_client_module = importlib.import_module(
-            "pytgcalls.mtproto.pyrogram_client"
-        )
+        bridged_client_module = importlib.import_module("pytgcalls.mtproto.bridged_client")
+        pyrogram_client_module = importlib.import_module("pytgcalls.mtproto.pyrogram_client")
 
         bridged_client = bridged_client_module.BridgedClient
         current = getattr(bridged_client, "package_name", None)
         if not callable(current):
-            raise ImportError(
-                "PyTgCalls BridgedClient.package_name is unavailable"
-            )
+            raise ImportError("PyTgCalls BridgedClient.package_name is unavailable")
 
         # Fail safely if PyTgCalls imported a different Client implementation.
         if getattr(pyrogram_client_module, "Client", None) is not kirugram.Client:
-            raise ImportError(
-                "PyTgCalls Pyrogram bridge did not load Kirugram.Client"
-            )
+            raise ImportError("PyTgCalls Pyrogram bridge did not load Kirugram.Client")
     except Exception:
         _restore_modules(previous)
         return False
@@ -113,9 +105,7 @@ def install() -> bool:
 
         # Support compatible subclasses whose module still identifies them
         # as Kirugram clients.
-        root_package = getattr(
-            client.__class__, "__module__", ""
-        ).split(".", 1)[0]
+        root_package = getattr(client.__class__, "__module__", "").split(".", 1)[0]
         if root_package == "kirugram":
             return "pyrogram"
 
