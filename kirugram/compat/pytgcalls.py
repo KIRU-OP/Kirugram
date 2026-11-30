@@ -1,8 +1,8 @@
 """PyTgCalls compatibility for Kirugram clients.
 
-All Pyrogram-compatibility required by PyTgCalls lives here. Applications should
-only construct PyTgCalls with a Kirugram Client; they must not install aliases
-or monkey-patch PyTgCalls themselves.
+PyTgCalls' Pyrogram bridge imports Pyrogram modules directly. This module
+registers the corresponding Kirugram modules under those import names so the
+bridge uses the same classes and exception types as the application.
 """
 
 from __future__ import annotations
@@ -12,9 +12,8 @@ import importlib.util
 import sys
 
 
-# Load the modules imported by PyTgCalls' Pyrogram bridge before registering
-# aliases. Keep this list explicit so compatibility does not depend on which
-# Kirugram features an application happened to import first.
+# Import the modules used by PyTgCalls before creating the aliases. Importing
+# the package root also loads Client, enums, filters, types and handlers.
 _MODULES = (
     "errors",
     "handlers",
@@ -37,30 +36,36 @@ _MODULES = (
 )
 
 
-def install() -> bool:
-    """Register Kirugram as PyTgCalls' Pyrogram-compatible MTProto client.
+def _restore_modules(previous: dict[str, object | None]) -> None:
+    """Restore the import table if the optional bridge cannot be prepared."""
+    for name, module in previous.items():
+        if module is None:
+            sys.modules.pop(name, None)
+        else:
+            sys.modules[name] = module
 
-    Returns False when PyTgCalls is not installed or its optional bridge cannot
-    be imported. Importing Kirugram therefore remains supported without a
-    compatible voice-chat integration.
+
+def install() -> bool:
+    """Install the Pyrogram import compatibility required by PyTgCalls.
+
+    Returns False if PyTgCalls is absent or its Pyrogram bridge is incompatible.
+    In that case, importing the core Kirugram package remains unaffected.
     """
     try:
         if importlib.util.find_spec("pytgcalls") is None:
             return False
-    except (ImportError, ValueError):
+    except (ImportError, ValueError, ModuleNotFoundError):
         return False
 
-    kirugram = importlib.import_module("kirugram")
-
-    # Import the exact module objects first. Aliasing the same objects is
-    # important: duplicate imports would break isinstance checks for updates,
-    # handlers, errors and raw Telegram types.
     try:
+        kirugram = importlib.import_module("kirugram")
+
+        # Import exact module objects first. Aliasing the same objects preserves
+        # isinstance checks for updates, handlers, errors and raw TL objects.
         for module_name in _MODULES:
             importlib.import_module(f"kirugram.{module_name}")
-    except ImportError:
-        # PyTgCalls is optional. A partial/incompatible installation must not
-        # make the core Kirugram package itself impossible to import.
+    except Exception:
+        # PyTgCalls is optional; a partial installation must not break imports.
         return False
 
     aliases = {
@@ -72,40 +77,45 @@ def install() -> bool:
     sys.modules.update(aliases)
 
     try:
+        # Import the actual bridge module now, not only BridgedClient. This
+        # verifies every Pyrogram symbol PyTgCalls needs while aliases are live.
         bridged_client_module = importlib.import_module(
             "pytgcalls.mtproto.bridged_client"
         )
+        pyrogram_client_module = importlib.import_module(
+            "pytgcalls.mtproto.pyrogram_client"
+        )
+
         bridged_client = bridged_client_module.BridgedClient
         current = getattr(bridged_client, "package_name", None)
         if not callable(current):
             raise ImportError(
                 "PyTgCalls BridgedClient.package_name is unavailable"
             )
-    except (ImportError, AttributeError):
-        # Do not leave half-installed global Pyrogram aliases behind.
-        for name in aliases:
-            old_module = previous[name]
-            if old_module is None:
-                sys.modules.pop(name, None)
-            else:
-                sys.modules[name] = old_module
+
+        # Fail safely if PyTgCalls imported a different Client implementation.
+        if getattr(pyrogram_client_module, "Client", None) is not kirugram.Client:
+            raise ImportError(
+                "PyTgCalls Pyrogram bridge did not load Kirugram.Client"
+            )
+    except Exception:
+        _restore_modules(previous)
         return False
 
-    # Make installation safe to call repeatedly without wrapping our own
-    # wrapper and creating an ever-growing chain of callbacks.
+    # Avoid wrapping our own callback on repeated install() calls.
     if getattr(current, "_kirugram_compat", False):
         return True
 
     def package_name(client):
-        # Prefer an actual type check: subclasses and wrapped Kirugram clients
-        # may live in an application's own module rather than kirugram.*.
         client_type = getattr(kirugram, "Client", None)
         if client_type is not None and isinstance(client, client_type):
             return "pyrogram"
 
-        # Keep support for compatible Client subclasses whose import path still
-        # identifies them as Kirugram clients.
-        root_package = getattr(client.__class__, "__module__", "").split(".", 1)[0]
+        # Support compatible subclasses whose module still identifies them
+        # as Kirugram clients.
+        root_package = getattr(
+            client.__class__, "__module__", ""
+        ).split(".", 1)[0]
         if root_package == "kirugram":
             return "pyrogram"
 
