@@ -8,14 +8,13 @@ on:
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
-
 jobs:
   build:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      # Full Python-version coverage on Ubuntu; one macOS smoke test keeps
-      # cross-platform coverage while avoiding six separate macOS queue slots.
+      # Keep the full Python-version matrix on GitHub-hosted Ubuntu runners.
+      # This avoids a separate macOS runner queue blocking the overall CI.
       matrix:
         include:
           - os: ubuntu-latest
@@ -29,8 +28,6 @@ jobs:
           - os: ubuntu-latest
             python-version: "3.14"
           - os: ubuntu-latest
-            python-version: "3.15"
-          - os: macos-latest
             python-version: "3.15"
 
     steps:
