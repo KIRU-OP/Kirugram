@@ -40,8 +40,9 @@ _MODULES = (
 def install() -> bool:
     """Register Kirugram as PyTgCalls' Pyrogram-compatible MTProto client.
 
-    Returns False when PyTgCalls is not installed. Importing Kirugram therefore
-    remains supported without the optional voice-chat integration.
+    Returns False when PyTgCalls is not installed or its optional bridge cannot
+    be imported. Importing Kirugram therefore remains supported without a
+    compatible voice-chat integration.
     """
     try:
         if importlib.util.find_spec("pytgcalls") is None:
@@ -54,24 +55,41 @@ def install() -> bool:
     # Import the exact module objects first. Aliasing the same objects is
     # important: duplicate imports would break isinstance checks for updates,
     # handlers, errors and raw Telegram types.
-    for module_name in _MODULES:
-        importlib.import_module(f"kirugram.{module_name}")
-
-    # PyTgCalls imports both the package root (pyrogram.Client) and selected
-    # submodules (pyrogram.raw.*, pyrogram.handlers, etc.).
-    sys.modules["pyrogram"] = kirugram
-    for module_name, module in tuple(sys.modules.items()):
-        if module_name == "kirugram" or module_name.startswith("kirugram."):
-            alias = "pyrogram" + module_name[len("kirugram") :]
-            sys.modules[alias] = module
-
     try:
-        bridged_client_module = importlib.import_module("pytgcalls.mtproto.bridged_client")
+        for module_name in _MODULES:
+            importlib.import_module(f"kirugram.{module_name}")
     except ImportError:
+        # PyTgCalls is optional. A partial/incompatible installation must not
+        # make the core Kirugram package itself impossible to import.
         return False
 
-    bridged_client = bridged_client_module.BridgedClient
-    current = bridged_client.package_name
+    aliases = {
+        "pyrogram" + name[len("kirugram") :]: module
+        for name, module in tuple(sys.modules.items())
+        if name == "kirugram" or name.startswith("kirugram.")
+    }
+    previous = {name: sys.modules.get(name) for name in aliases}
+    sys.modules.update(aliases)
+
+    try:
+        bridged_client_module = importlib.import_module(
+            "pytgcalls.mtproto.bridged_client"
+        )
+        bridged_client = bridged_client_module.BridgedClient
+        current = getattr(bridged_client, "package_name", None)
+        if not callable(current):
+            raise ImportError(
+                "PyTgCalls BridgedClient.package_name is unavailable"
+            )
+    except (ImportError, AttributeError):
+        # Do not leave half-installed global Pyrogram aliases behind.
+        for name in aliases:
+            old_module = previous[name]
+            if old_module is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = old_module
+        return False
 
     # Make installation safe to call repeatedly without wrapping our own
     # wrapper and creating an ever-growing chain of callbacks.
