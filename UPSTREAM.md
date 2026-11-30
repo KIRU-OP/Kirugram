@@ -10,9 +10,11 @@ It is not an independent rewrite of the Telegram MTProto client implementation.
 - Kirugram branch: `main`
 - Package namespace: `kirugram` (upstream namespace: `pyrogram`)
 
-The upstream revision checked when this policy was added (2026-11-28) was
-`b44c9ba7cf5c44fa666921ea7b365c047ee1b92e`. This is an audit reference, not a
-claim that Kirugram is synchronized with that revision.
+The upstream revision most recently reviewed (2026-11-30) is
+`d34d12903438b560d48327ae7ae59f324f102d88`. The latest published upstream
+release reviewed is `v2.2.28` (`b44c9ba7cf5c44fa666921ea7b365c047ee1b92e`).
+These are audit references, not a claim that Kirugram is fully synchronized
+with upstream main.
 
 ## Rules for every upstream update
 
